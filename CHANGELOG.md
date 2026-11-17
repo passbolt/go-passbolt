@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 Releases before 0.8.2 are documented in the [GitHub releases](https://github.com/passbolt/go-passbolt/releases).
 
 ## [Unreleased]
+### Security
+- PB-56379: Bump Go version to 1.26.11/1.27.4 (security fixes in cgo, the go command, the compiler, the linker and net/http)
 
 ## [0.8.4] - 2026-11-05
 ### Added
