@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 Releases before 0.8.2 are documented in the [GitHub releases](https://github.com/passbolt/go-passbolt/releases).
 
 ## [Unreleased]
+### Fixed
+- Do not write the decrypted GPGAuth token to the debug log when `Debug` is enabled
 
 ## [0.8.4] - 2026-11-05
 ### Added

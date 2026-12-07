@@ -70,8 +70,6 @@ func (c *Client) Login(ctx context.Context) error {
 		return fmt.Errorf("decrypting User Auth Token: %w", err)
 	}
 
-	c.log("Decrypted Auth Token: %v", authToken)
-
 	err = checkAuthTokenFormat(authToken)
 	if err != nil {
 		return fmt.Errorf("checking Auth Token Format: %w", err)
