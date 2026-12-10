@@ -22,6 +22,19 @@ import (
 // summary in hundreds of lines.
 const maxDiffsPerSection = 20
 
+// knownServerDeviations lists the schema paths, per section, where the bundled schema departs
+// from the server's definition on purpose, because the server's definition is wrong and the
+// clients that write the data do not follow it. Differences at or below a listed path are not
+// reported. An entry whose path no longer differs fails the test, so it is removed once the
+// server is fixed rather than left to hide a later regression.
+var knownServerDeviations = map[string][]string{
+	"resource": {
+		// The browser extension stores a null icon value for the default icon, but the server's
+		// definition only allows an integer. Reading those resources must not fail.
+		"/properties/icon/properties/value",
+	},
+}
+
 func TestEmbeddedSchemasMatchServerDefinitions(t *testing.T) {
 	client, ctx, cleanup := setupTestClient(t)
 	defer cleanup()
@@ -67,7 +80,24 @@ func TestEmbeddedSchemasMatchServerDefinitions(t *testing.T) {
 				{"resource", bundledDef.Resource, serverDef.Resource},
 				{"secret", bundledDef.Secret, serverDef.Secret},
 			} {
-				if diffs := schemaDiff("", section.bundled, section.server); len(diffs) > 0 {
+				diffs := schemaDiff("", section.bundled, section.server)
+				for _, deviation := range knownServerDeviations[section.name] {
+					if !hasPath(section.bundled, deviation) {
+						continue // this type has no such property, so there is nothing to deviate
+					}
+					var deviated bool
+					diffs = slices.DeleteFunc(diffs, func(diff string) bool {
+						path, _, _ := strings.Cut(diff, ": ")
+						under := path == deviation || strings.HasPrefix(path, deviation+"/")
+						deviated = deviated || under
+						return under
+					})
+					if !deviated {
+						t.Errorf("%s %s: %s now matches the server's definition; remove it from "+
+							"knownServerDeviations", rType.Slug, section.name, deviation)
+					}
+				}
+				if len(diffs) > 0 {
 					t.Errorf("%s %s: bundled schema differs from the server's definition:\n%s",
 						rType.Slug, section.name, strings.Join(capDiffs(diffs), "\n"))
 				}
@@ -169,6 +199,21 @@ func schemaDiff(path string, embedded, server any) []string {
 		}
 		return nil
 	}
+}
+
+// hasPath reports whether a JSON-Pointer path made of object keys exists in schema.
+func hasPath(schema map[string]any, path string) bool {
+	var node any = schema
+	for key := range strings.SplitSeq(strings.TrimPrefix(path, "/"), "/") {
+		m, ok := node.(map[string]any)
+		if !ok {
+			return false
+		}
+		if node, ok = m[key]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func isSetKeyword(path string) bool {
