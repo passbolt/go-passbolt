@@ -1,6 +1,6 @@
 module github.com/passbolt/go-passbolt
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/ProtonMail/gopenpgp/v3 v3.5.2

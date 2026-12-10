@@ -6,6 +6,7 @@ Releases before 0.8.2 are documented in the [GitHub releases](https://github.com
 
 ## [Unreleased]
 ### Security
+- PB-57244: Bump Go version to 1.26.12/1.27.5 (security fixes in mime, mime/multipart and net/http)
 - PB-56379: Bump Go version to 1.26.11/1.27.4 (security fixes in cgo, the go command, the compiler, the linker and net/http)
 
 ## [0.8.4] - 2026-11-05
