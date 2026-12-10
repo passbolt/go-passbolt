@@ -312,3 +312,33 @@ func TestValidate_StrictRejectsUndeclaredKeyForEveryBundledSlug(t *testing.T) {
 		})
 	}
 }
+
+// The browser extension stores a null icon value for the default icon, so every v5 type must
+// accept it on read and write. A negative value is still rejected.
+func TestValidateMetadata_AcceptsNullIconValueForEveryV5Slug(t *testing.T) {
+	for slug := range api.ResourceSchemas {
+		if !strings.HasPrefix(slug, "v5-") {
+			continue
+		}
+		t.Run(slug, func(t *testing.T) {
+			rt := &api.ResourceType{Slug: slug}
+			required := `"name":"x",`
+			if slug == "v5-custom-fields" {
+				required += `"custom_fields":[],`
+			}
+			doc := func(value string) string {
+				return `{` + required + `"object_type":"PASSBOLT_RESOURCE_METADATA","resource_type_id":"r",` +
+					`"icon":{"type":"keepass-icon-set","value":` + value + `,"background_color":null}}`
+			}
+
+			for _, mode := range []validationMode{validateRead, validateWrite} {
+				if err := validateMetadata(rt, doc("null"), mode); err != nil {
+					t.Errorf("mode %v: rejected a null icon value: %v", mode, err)
+				}
+				if err := validateMetadata(rt, doc("-1"), mode); err == nil {
+					t.Errorf("mode %v: accepted a negative icon value", mode)
+				}
+			}
+		})
+	}
+}
