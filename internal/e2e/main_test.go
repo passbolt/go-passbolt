@@ -66,7 +66,21 @@ func run(m *testing.M) (int, error) {
 		return 0, fmt.Errorf("login: %w", err)
 	}
 
-	return m.Run(), nil
+	code := m.Run()
+	if code != 0 {
+		printErrorLog(ctx)
+	}
+	return code, nil
+}
+
+// printErrorLog writes the server's errors to stderr, since a failing test may
+// be the server's fault and its container is gone once run returns.
+func printErrorLog(ctx context.Context) {
+	entries, err := pb.ErrorLog(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "passbolt error log:", err)
+	}
+	fmt.Fprintf(os.Stderr, "=== Passbolt server error log ===\n%s=== end of Passbolt server error log ===\n", entries)
 }
 
 // setupTestClient returns a new client logged in as admin, for tests that
