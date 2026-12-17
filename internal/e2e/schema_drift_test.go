@@ -35,6 +35,13 @@ var knownServerDeviations = map[string][]string{
 	},
 }
 
+// knownUnsupportedTypes lists resource types the server advertises that this SDK does not support
+// yet, so it bundles no schema for them, with the reason. A listed type that gains a bundled schema
+// fails the test, so the entry is removed and the schema is compared from then on.
+var knownUnsupportedTypes = map[string]string{
+	"v5-passkey": "passkeys are not supported yet (Passbolt 5.19+)",
+}
+
 func TestEmbeddedSchemasMatchServerDefinitions(t *testing.T) {
 	client, ctx, cleanup := setupTestClient(t)
 	defer cleanup()
@@ -53,6 +60,13 @@ func TestEmbeddedSchemasMatchServerDefinitions(t *testing.T) {
 
 		t.Run(rType.Slug, func(t *testing.T) {
 			embedded, bundled := api.ResourceSchemas[rType.Slug]
+			reason, unsupported := knownUnsupportedTypes[rType.Slug]
+			if !bundled && unsupported {
+				t.Skipf("%s: %s", rType.Slug, reason)
+			}
+			if bundled && unsupported {
+				t.Errorf("%s is bundled now; remove it from knownUnsupportedTypes", rType.Slug)
+			}
 			if !bundled {
 				t.Errorf("server advertises resource type %q but this SDK bundles no schema for it, "+
 					"so its resources cannot be read or written.\nfix: add api/schemas/%s.json with "+
