@@ -22,6 +22,26 @@ import (
 // summary in hundreds of lines.
 const maxDiffsPerSection = 20
 
+// knownServerDeviations lists the schema paths, per section, where the bundled schema departs
+// from the server's definition on purpose, because the server's definition is wrong and the
+// clients that write the data do not follow it. Differences at or below a listed path are not
+// reported. An entry whose path no longer differs fails the test, so it is removed once the
+// server is fixed rather than left to hide a later regression.
+var knownServerDeviations = map[string][]string{
+	"resource": {
+		// The browser extension stores a null icon value for the default icon, but the server's
+		// definition only allows an integer. Reading those resources must not fail.
+		"/properties/icon/properties/value",
+	},
+}
+
+// knownUnsupportedTypes lists resource types the server advertises that this SDK does not support
+// yet, so it bundles no schema for them, with the reason. A listed type that gains a bundled schema
+// fails the test, so the entry is removed and the schema is compared from then on.
+var knownUnsupportedTypes = map[string]string{
+	"v5-passkey": "passkeys are not supported yet (Passbolt 5.19+)",
+}
+
 func TestEmbeddedSchemasMatchServerDefinitions(t *testing.T) {
 	client, ctx, cleanup := setupTestClient(t)
 	defer cleanup()
@@ -40,6 +60,13 @@ func TestEmbeddedSchemasMatchServerDefinitions(t *testing.T) {
 
 		t.Run(rType.Slug, func(t *testing.T) {
 			embedded, bundled := api.ResourceSchemas[rType.Slug]
+			reason, unsupported := knownUnsupportedTypes[rType.Slug]
+			if !bundled && unsupported {
+				t.Skipf("%s: %s", rType.Slug, reason)
+			}
+			if bundled && unsupported {
+				t.Errorf("%s is bundled now; remove it from knownUnsupportedTypes", rType.Slug)
+			}
 			if !bundled {
 				t.Errorf("server advertises resource type %q but this SDK bundles no schema for it, "+
 					"so its resources cannot be read or written.\nfix: add api/schemas/%s.json with "+
@@ -67,7 +94,24 @@ func TestEmbeddedSchemasMatchServerDefinitions(t *testing.T) {
 				{"resource", bundledDef.Resource, serverDef.Resource},
 				{"secret", bundledDef.Secret, serverDef.Secret},
 			} {
-				if diffs := schemaDiff("", section.bundled, section.server); len(diffs) > 0 {
+				diffs := schemaDiff("", section.bundled, section.server)
+				for _, deviation := range knownServerDeviations[section.name] {
+					if !hasPath(section.bundled, deviation) {
+						continue // this type has no such property, so there is nothing to deviate
+					}
+					var deviated bool
+					diffs = slices.DeleteFunc(diffs, func(diff string) bool {
+						path, _, _ := strings.Cut(diff, ": ")
+						under := path == deviation || strings.HasPrefix(path, deviation+"/")
+						deviated = deviated || under
+						return under
+					})
+					if !deviated {
+						t.Errorf("%s %s: %s now matches the server's definition; remove it from "+
+							"knownServerDeviations", rType.Slug, section.name, deviation)
+					}
+				}
+				if len(diffs) > 0 {
 					t.Errorf("%s %s: bundled schema differs from the server's definition:\n%s",
 						rType.Slug, section.name, strings.Join(capDiffs(diffs), "\n"))
 				}
@@ -169,6 +213,21 @@ func schemaDiff(path string, embedded, server any) []string {
 		}
 		return nil
 	}
+}
+
+// hasPath reports whether a JSON-Pointer path made of object keys exists in schema.
+func hasPath(schema map[string]any, path string) bool {
+	var node any = schema
+	for key := range strings.SplitSeq(strings.TrimPrefix(path, "/"), "/") {
+		m, ok := node.(map[string]any)
+		if !ok {
+			return false
+		}
+		if node, ok = m[key]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func isSetKeyword(path string) bool {

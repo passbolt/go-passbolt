@@ -6,6 +6,21 @@ Releases before 0.8.2 are documented in the [GitHub releases](https://github.com
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-16
+### Fixed
+- PB-57250: Accept a null icon value in V5 Resource metadata, which the browser extension stores for the default icon
+
+### Maintenance
+- PB-56379: Bump Go version to 1.26.11/1.27.4
+- PB-57244: Bump Go version to 1.26.12/1.27.5
+- PB-57346: Update Go dependencies
+- Renovate: Update module golang.org/x/crypto to v0.59.0
+- Renovate: Update module github.com/testcontainers/testcontainers-go to v0.45.0
+- Renovate: Update dependency golangci/golangci-lint to v2.15
+- Renovate: Update actions/setup-go action to v7.1.0
+- PB-56536: Update CONTRIBUTING.md and the issue template
+- Sync .pre-commit-config.yaml and .yamllint.yaml via IaC
+
 ## [0.8.4] - 2026-11-05
 ### Added
 - PB-54610: Validate Resource metadata and secrets against the JSON schemas bundled with the SDK instead of the server definition
